@@ -1,0 +1,25 @@
+# Avisa no Discord quando o workflow "CI" falha. Precisa do secret DISCORD_WEBHOOK.
+name: Avisar Discord
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+jobs:
+  notify:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mandar mensagem
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          NAME: ${{ github.event.workflow_run.name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          MSG="❌ **${NAME}** falhou na branch \`${BRANCH}\` (commit de ${ACTOR})
+          ${URL}"
+          jq -n --arg c "$MSG" '{content: $c, username: "GitHub Actions"}' \
+            | curl -sf -H "Content-Type: application/json" -d @- "$WEBHOOK"
